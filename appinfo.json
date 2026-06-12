@@ -1,0 +1,61 @@
+{
+  "uuid": "e74e94c2-eac5-4146-a4d4-7e97cd805ac1",
+  "shortName": "Twace",
+  "longName": "Twace",
+  "companyName": "FabSch & HtL",
+  "versionCode": 1,
+  "versionLabel": "1.05",
+  "watchapp": {
+    "watchface": true
+  },
+  "capabilities": [
+    "configurable"
+  ],
+  "appKeys": {
+    "dummy": 0
+  },
+  "resources": {
+    "media": [
+      {
+        "type": "font",
+        "characterRegex": "[0-9a-zA-Z:\\.]",
+        "compatibility": "2.7",
+        "name": "FONT_LCD_11",
+        "file": "LCD.ttf"
+      },
+      {
+        "type": "font",
+        "characterRegex": "[0-9: ]",
+        "name": "FONT_LCD_36",
+        "file": "LCD.ttf"
+      },
+      {
+        "type": "png",
+        "name": "IMG_WIFI",
+        "file": "wifi.png"
+      },
+      {
+      	"type": "png",
+      	"name": "IMG_NOWIFI",
+      	"file": "nowifi.png"
+      },
+      {
+        "type": "png",
+        "name": "IMG_USB",
+        "file": "usb.png"
+      },
+      
+      {
+      	"type": "png",
+      	"name": "IMG_LOGO",
+      	"file": "twace-logo.png",
+      	"menuIcon": true
+      }
+    ]
+  },
+  "targetPlatforms": [
+    "aplite",
+    "basalt"
+  ],
+  "sdkVersion": "3"
+}
