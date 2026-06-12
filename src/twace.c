@@ -14,9 +14,9 @@ char *str_TimeLayer = NULL;
 #define PAD_HUGE_FONT 6
 #define PAD_TINY_FONT 1
 #define PAD_TINY_SYSFONT 3
-GFont *m_FontLCDTiny = NULL;
-GFont *m_FontLCDHuge = NULL;
-GFont *m_FontSysTiny = NULL;
+GFont m_FontLCDTiny = NULL;
+GFont m_FontLCDHuge = NULL;
+GFont m_FontSysTiny = NULL;
 
 GBitmap *m_BmpWifi = NULL;
 GBitmap *m_BmpNoWifi = NULL;
