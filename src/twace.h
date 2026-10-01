@@ -1,5 +1,5 @@
 void graphics_draw_line2(GContext *ctx, GPoint p0, GPoint p1, int8_t width);
-void calc_angled_line(int32_t angle, GPoint *p0, GPoint *p1, GPoint off, int32_t line_off, int32_t line_len);
+void calc_angled_line(int32_t angle, GPoint origin, int32_t line_off, int32_t line_len, GPoint *p0, GPoint *p1);
 
 void construct();
 void destruct();
@@ -16,25 +16,13 @@ GRect get_centered_root(GSize size, bool center_x, bool center_y);
 
 // offsets and lengths for hands
 #define HAND_SEC_OFF 39
-#define HAND_SEC_LEN 42
+#define HAND_SEC_LEN_PCT 96
 
 #define HAND_MIN_OFF 34
-#define HAND_MIN_LEN 38
+#define HAND_MIN_LEN_PCT 85
 
 #define HAND_HOU_OFF 34
-#define HAND_HOU_LEN 31
+#define HAND_HOU_LEN_PCT 75
 
 #define ANALOG_INDICATOR_W 3
 #define ANALOG_INDICATOR_H 8
-// TODO do this more dynamic
-#define ANALOG_INDICATOR_D (168 / 2 - 3 - ANALOG_INDICATOR_H)
-
-static const GPathInfo ANALOG_INDICATOR_PATH = {
-	.num_points = 4,
-	.points = (GPoint[]) {
-		{ -(ANALOG_INDICATOR_W / 2), -ANALOG_INDICATOR_D },
-		{  (ANALOG_INDICATOR_W / 2), -ANALOG_INDICATOR_D },
-		{  (ANALOG_INDICATOR_W / 2), ANALOG_INDICATOR_H - ANALOG_INDICATOR_D },
-		{ -(ANALOG_INDICATOR_W / 2), ANALOG_INDICATOR_H - ANALOG_INDICATOR_D }
-	}
-};

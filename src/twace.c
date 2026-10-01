@@ -24,8 +24,6 @@ GBitmap *m_BmpUsb = NULL;
 
 GSize m_FaceSize;
 
-GPath *m_AnalogIndicator = NULL;
-
 //---
 
 void ui_init()
@@ -59,7 +57,9 @@ void root_layer_draw(Layer *layer, GContext *ctx)
 	// TODO draw analogue watch stuff around
 	GRect bg_rect = layer_get_bounds(layer);
 	GPoint center = grect_center_point(&bg_rect);
-	int32_t tmp_angle;
+	int32_t indic_dist_from_center = bg_rect.size.h / 2 - 3 - ANALOG_INDICATOR_H;
+	int32_t d_to_center = center.y;
+	int32_t tmp_angle, tmp_len;
 	GPoint hand_start, hand_end;
 	//APP_LOG(APP_LOG_LEVEL_DEBUG, "Root is {{%d,%d},{%d,%d}}", bg_rect.origin.x, bg_rect.origin.y, bg_rect.size.w, bg_rect.size.h);
 	
@@ -69,14 +69,12 @@ void root_layer_draw(Layer *layer, GContext *ctx)
 	#define NUM_INDIC 12
 	for (int i = 0; i < NUM_INDIC; i++)
 	{
-		/*gpath_rotate_to(m_AnalogIndicator, TRIG_MAX_RATIO * (i + 1) / 12);
-		gpath_draw_outline(ctx, m_AnalogIndicator);*/
 		tmp_angle = TRIG_MAX_ANGLE * (i + 1) / NUM_INDIC;
-		calc_angled_line(tmp_angle, &hand_start, &hand_end, center, ANALOG_INDICATOR_D, ANALOG_INDICATOR_H);
+		calc_angled_line(tmp_angle, center, indic_dist_from_center, ANALOG_INDICATOR_H, &hand_start, &hand_end);
 		graphics_context_set_stroke_color(ctx, GColorWhite);
 		graphics_draw_line2(ctx, hand_start, hand_end, ANALOG_INDICATOR_W);
 		
-		/*calc_angled_line(tmp_angle, &hand_start, &hand_end, center, ANALOG_INDICATOR_D + 1, ANALOG_INDICATOR_H - 2);
+		/*calc_angled_line(tmp_angle, center, ANALOG_INDICATOR_D + 1, ANALOG_INDICATOR_H - 2, &hand_start, &hand_end);
 		graphics_context_set_stroke_color(ctx, GColorBlack);
 		graphics_draw_line2(ctx, hand_start, hand_end, 3);*/
 	}
@@ -88,15 +86,18 @@ void root_layer_draw(Layer *layer, GContext *ctx)
 	
 	// second hand
 	tmp_angle = TRIG_MAX_ANGLE * now->tm_sec / 60;
-	calc_angled_line(tmp_angle, &hand_start, &hand_end, center, HAND_SEC_OFF, HAND_SEC_LEN);
+	tmp_len = HAND_SEC_LEN_PCT * d_to_center / 100 - HAND_SEC_OFF;
+	calc_angled_line(tmp_angle, center, HAND_SEC_OFF, tmp_len, &hand_start, &hand_end);
 	graphics_draw_line2(ctx, hand_start, hand_end, 1);
 	// minute hand
 	tmp_angle = TRIG_MAX_ANGLE * now->tm_min / 60 + TRIG_MAX_ANGLE * now->tm_sec / 60 / 60;
-	calc_angled_line(tmp_angle, &hand_start, &hand_end, center, HAND_MIN_OFF, HAND_MIN_LEN);
+	tmp_len = HAND_MIN_LEN_PCT * d_to_center / 100 - HAND_MIN_OFF;
+	calc_angled_line(tmp_angle, center, HAND_MIN_OFF, tmp_len, &hand_start, &hand_end);
 	graphics_draw_line2(ctx, hand_start, hand_end, 2);
 	// hour hand
 	tmp_angle = TRIG_MAX_ANGLE * (now->tm_hour % 12) / 12 + TRIG_MAX_ANGLE * now->tm_min / 12 / 60 + TRIG_MAX_ANGLE * now->tm_sec / 12 / 60 / 60;
-	calc_angled_line(tmp_angle, &hand_start, &hand_end, center, HAND_HOU_OFF, HAND_HOU_LEN);
+	tmp_len = HAND_HOU_LEN_PCT * d_to_center / 100 - HAND_HOU_OFF;
+	calc_angled_line(tmp_angle, center, HAND_HOU_OFF, tmp_len, &hand_start, &hand_end);
 	graphics_draw_line2(ctx, hand_start, hand_end, 4);
 
 	#define RECT_DIST 4
@@ -123,7 +124,7 @@ void center_layer_draw(Layer *layer, GContext *ctx)
 	
 	graphics_context_set_stroke_color(ctx, GColorWhite);
 	
-	//draw background and border
+	// draw background and border
 	graphics_fill_rect(ctx, GRect(0, y_off, bounds.size.w, bounds.size.h - y_off), 0, GCornerNone);
 	graphics_draw_rect(ctx, GRect(0, y_off, bounds.size.w, bounds.size.h - y_off));
 	
@@ -238,10 +239,6 @@ void win_main_load(Window *win)
 	m_FaceSize = bounds.size;
 	//APP_LOG(APP_LOG_LEVEL_DEBUG, "FaceSize: %d/%d", m_FaceSize.w, m_FaceSize.h);
 	
-	// init paths
-	m_AnalogIndicator = gpath_create(&ANALOG_INDICATOR_PATH);
-	gpath_move_to(m_AnalogIndicator, grect_center_point(&bounds));
-	
 	// init UI vars
 	str_TimeLayer = malloc(TIME_LEN);
 
@@ -287,8 +284,6 @@ void destruct()
 	// TODO further cleanup
 	layer_destroy(m_CenterLayer);
 	window_destroy(m_MainWin);
-	//
-	gpath_destroy(m_AnalogIndicator);
 	// tidy fonts
 	fonts_unload_custom_font(m_FontLCDTiny);
 	fonts_unload_custom_font(m_FontLCDHuge);
@@ -304,12 +299,12 @@ void destruct()
 	bluetooth_connection_service_unsubscribe();
 }
 
-void calc_angled_line(int32_t angle, GPoint *p0, GPoint *p1, GPoint off, int32_t line_off, int32_t line_len)
+void calc_angled_line(int32_t angle, GPoint origin, int32_t line_off, int32_t line_len, GPoint *p0, GPoint *p1)
 {
-	p0->x = sin_lookup(angle) * (int32_t)line_off / TRIG_MAX_RATIO + off.x;
-	p0->y = -cos_lookup(angle) * (int32_t)line_off / TRIG_MAX_RATIO + off.y;
-	p1->x = sin_lookup(angle) * (int32_t)(line_off + line_len) / TRIG_MAX_RATIO + off.x;
-	p1->y = -cos_lookup(angle) * (int32_t)(line_off + line_len) / TRIG_MAX_RATIO + off.y;
+	p0->x = sin_lookup(angle) * (int32_t)line_off / TRIG_MAX_RATIO + origin.x;
+	p0->y = -cos_lookup(angle) * (int32_t)line_off / TRIG_MAX_RATIO + origin.y;
+	p1->x = sin_lookup(angle) * (int32_t)(line_off + line_len) / TRIG_MAX_RATIO + origin.x;
+	p1->y = -cos_lookup(angle) * (int32_t)(line_off + line_len) / TRIG_MAX_RATIO + origin.y;
 	//APP_LOG(APP_LOG_LEVEL_DEBUG, "AngledLine: %ddeg %d/%d->%d/%d", (int)angle, p0->x, p0->y, p1->x, p1->y);
 }
 
