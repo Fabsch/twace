@@ -14,6 +14,13 @@ GRect get_centered_root(GSize size, bool center_x, bool center_y);
 
 #define TIME_LEN 6
 
+#define CENTER_SIZE_LEVELS 2
+
+#define ICO_BT_W 18
+#define ICO_BT_H 13
+#define ICO_CHG_W 18
+#define ICO_CHG_H 9
+
 // offsets and lengths for hands
 #define HAND_SEC_OFF 39
 #define HAND_SEC_LEN_PCT 96

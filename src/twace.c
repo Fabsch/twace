@@ -10,13 +10,10 @@ Layer *m_CenterLayer = NULL;
 char *str_TimeLayer = NULL;
 //---
 
-
-#define PAD_HUGE_FONT 6
-#define PAD_TINY_FONT 1
-#define PAD_TINY_SYSFONT 3
-GFont m_FontLCDTiny = NULL;
 GFont m_FontLCDHuge = NULL;
+GFont m_FontLCDHuge_SizeIdx1 = NULL;
 GFont m_FontSysTiny = NULL;
+GFont m_FontSysTiny_SizeIdx1 = NULL;
 
 GBitmap *m_BmpWifi = NULL;
 GBitmap *m_BmpNoWifi = NULL;
@@ -25,16 +22,35 @@ GBitmap *m_BmpUsb = NULL;
 GSize m_FaceSize;
 
 //---
+// Center Sizing
+uint8_t m_CenterSizeIdx = 0;
+uint8_t m_CenterSizeFactors[CENTER_SIZE_LEVELS] = { 100, 136 };
+uint8_t m_CenterSizeLayerSizeWidths[CENTER_SIZE_LEVELS] = { 85, 115 };
+uint8_t m_CenterSizeLayerSizeHeights[CENTER_SIZE_LEVELS] = { 78, 100 };
+uint8_t m_CenterSizeLayerLCDFontPad[CENTER_SIZE_LEVELS] = { 6, 8 }; // top padding of the LCD font
+uint8_t m_CenterSizeLayerTinyFontPad[CENTER_SIZE_LEVELS] = { 3, 5 }; // top padding of the small sys font
+GFont *m_CenterSizeLayerLCDFonts[CENTER_SIZE_LEVELS] = { &m_FontLCDHuge, &m_FontLCDHuge_SizeIdx1 };
+GFont *m_CenterSizeLayerTinyFonts[CENTER_SIZE_LEVELS] = { &m_FontSysTiny, &m_FontSysTiny_SizeIdx1 };
+
+//---
 
 void ui_init()
 {
 	Layer *root = window_get_root_layer(m_MainWin);
-	GSize center_size = GSize(85, 78);
+	GRect root_rect = layer_get_bounds(root);
+
+	// determine sizing level of center layer
+	if (root_rect.size.w > 180)
+	{
+		m_CenterSizeIdx = 1;
+	}
+
+	GSize center_size = GSize(m_CenterSizeLayerSizeWidths[m_CenterSizeIdx], m_CenterSizeLayerSizeHeights[m_CenterSizeIdx]);
 	// CenterLayer
 	GRect center_layer = get_centered_root(center_size, true, true);
 	// extend the layer to the top, so that the time text can be properly drawn
-	center_layer.origin.y -= PAD_HUGE_FONT;
-	center_layer.size.h += PAD_HUGE_FONT;
+	center_layer.origin.y -= m_CenterSizeLayerLCDFontPad[m_CenterSizeIdx];
+	center_layer.size.h += m_CenterSizeLayerLCDFontPad[m_CenterSizeIdx];
 	m_CenterLayer = layer_create(center_layer);
 	layer_set_update_proc(m_CenterLayer, center_layer_draw);
 	layer_add_child(root, m_CenterLayer);
@@ -119,7 +135,8 @@ void center_layer_draw(Layer *layer, GContext *ctx)
 	struct tm *now = localtime(&nowsecs);
 	bool is_24h = clock_is_24h_style();
 	
-	uint8_t y_off = PAD_HUGE_FONT;
+	uint8_t y_off = m_CenterSizeLayerLCDFontPad[m_CenterSizeIdx];
+	uint8_t tmp_off = 0;
 	GRect bounds = layer_get_bounds(layer);
 	
 	graphics_context_set_stroke_color(ctx, GColorWhite);
@@ -131,13 +148,13 @@ void center_layer_draw(Layer *layer, GContext *ctx)
 	// draw time
 	//strftime(ctmp, TIME_LEN, "%k:%M", now);
 	snprintf(ctmp, CTMP_LEN, (is_24h ? "%d:%02d" : "%2d:%02d"), (is_24h ? now->tm_hour : now->tm_hour % 12), now->tm_min);
-	graphics_draw_text(ctx, ctmp, m_FontLCDHuge, GRect(0, 0, bounds.size.w, 1), GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+	graphics_draw_text(ctx, ctmp, *m_CenterSizeLayerLCDFonts[m_CenterSizeIdx], GRect(0, 0, bounds.size.w, 1), GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 	// draw PM if 12h and tm_hour >= 12
 	if (!is_24h && now->tm_hour >= 12)
 	{
-		graphics_draw_text(ctx, "P", m_FontSysTiny, GRect(3, y_off - 1, 10, 10), GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);	
+		graphics_draw_text(ctx, "P", *m_CenterSizeLayerTinyFonts[m_CenterSizeIdx], GRect(3, y_off - 1, 10, 10), GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);	
 	}
-	y_off += 35;
+	y_off += 35 * m_CenterSizeFactors[m_CenterSizeIdx] / 100;
 	graphics_draw_line(ctx, GPoint(0, y_off), GPoint(bounds.size.w, y_off));
 	y_off++;
 	// draw week day stuff
@@ -153,21 +170,24 @@ void center_layer_draw(Layer *layer, GContext *ctx)
 			graphics_fill_rect(ctx, GRect(x_off, y_off, wd_width, wd_width), 0, GCornerNone);
 			graphics_context_set_text_color(ctx, GColorBlack);
 		}
-		else graphics_context_set_text_color(ctx, GColorWhite);
-		graphics_draw_text(ctx, wd[i], m_FontSysTiny, GRect(x_off, y_off - PAD_TINY_SYSFONT, wd_width, wd_width), GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+
+		graphics_draw_text(ctx, wd[i], *m_CenterSizeLayerTinyFonts[m_CenterSizeIdx], GRect(x_off, y_off - m_CenterSizeLayerTinyFontPad[m_CenterSizeIdx], wd_width, wd_width), GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+
+		if (is_today)
+		{
+			graphics_context_set_text_color(ctx, GColorWhite);
+		}
+
 		x_off += wd_width;
 	}
-	graphics_context_set_text_color(ctx, GColorWhite); // issues on Sundays otherwise :-)
 	
 	y_off += wd_width;
 	graphics_draw_line(ctx, GPoint(0, y_off), GPoint(bounds.size.w, y_off));
 	y_off++;
+
 	// current day stuff
-	/*strftime(ctmp, CTMP_LEN, "%a", now); // full day name
-	graphics_draw_text(ctx, ctmp, m_FontLCDTiny, GRect(2, y_off - PAD_TINY_FONT, bounds.size.w, wd_width), GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);// not enough space */
-	// unfortunately, there is no way to prevent zero or space padding in this strftime
 	snprintf(ctmp, CTMP_LEN, "%d.%d.%d", now->tm_mday, now->tm_mon + 1, now->tm_year + 1900);
-	graphics_draw_text(ctx, ctmp, m_FontSysTiny, GRect(0, y_off - PAD_TINY_SYSFONT, bounds.size.w, wd_width), GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+	graphics_draw_text(ctx, ctmp, *m_CenterSizeLayerTinyFonts[m_CenterSizeIdx], GRect(0, y_off - m_CenterSizeLayerTinyFontPad[m_CenterSizeIdx], bounds.size.w, wd_width), GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 	y_off += wd_width;
 	graphics_draw_line(ctx, GPoint(0, y_off), GPoint(bounds.size.w, y_off));
 	y_off++;
@@ -177,25 +197,32 @@ void center_layer_draw(Layer *layer, GContext *ctx)
 	BatteryChargeState bat = battery_state_service_peek();
 	bool bt_rdy = bluetooth_connection_service_peek();
 	if (bt_rdy) snprintf(ctmp, CTMP_LEN, "ON");
-	else if (bat.is_charging && bat.charge_percent > 90) snprintf(ctmp, CTMP_LEN, "OF");
+	else if (bat.is_charging && bat.charge_percent > 99) snprintf(ctmp, CTMP_LEN, "OF");
 	else snprintf(ctmp, CTMP_LEN, "OFF");
+
+	tmp_off = (wd_width - ICO_BT_H) / 2;
 	
-	if (bt_rdy) graphics_draw_bitmap_in_rect(ctx, m_BmpWifi, GRect(1, y_off + 0, 18, 13));
-	else graphics_draw_bitmap_in_rect(ctx, m_BmpNoWifi, GRect(1, y_off + 0, 18, 13));
-	graphics_draw_text(ctx, ctmp, m_FontSysTiny, GRect(18, y_off + 1 - PAD_TINY_SYSFONT, bounds.size.w, wd_width), GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);
+	if (bt_rdy) graphics_draw_bitmap_in_rect(ctx, m_BmpWifi, GRect(1, y_off + tmp_off, ICO_BT_W, ICO_BT_H));
+	else graphics_draw_bitmap_in_rect(ctx, m_BmpNoWifi, GRect(1, y_off + tmp_off, ICO_BT_W, ICO_BT_H));
+	graphics_draw_text(ctx, ctmp, *m_CenterSizeLayerTinyFonts[m_CenterSizeIdx], GRect(ICO_BT_W, y_off + 1 - m_CenterSizeLayerTinyFontPad[m_CenterSizeIdx], bounds.size.w, wd_width), GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);
 	
 	snprintf(ctmp, CTMP_LEN, "%s%d%%", (bat.is_charging ? ">" : ""), bat.charge_percent);
-	
-	if (bat.is_plugged) graphics_draw_bitmap_in_rect(ctx, m_BmpUsb, GRect(bounds.size.w - 19, y_off + 3, 18, 9));
+	uint8_t bat_ico_w = 10 * m_CenterSizeFactors[m_CenterSizeIdx] / 100, bat_ico_h = 7 * m_CenterSizeFactors[m_CenterSizeIdx] / 100;
+	x_off = bounds.size.w - (bat_ico_w + 2 + 2 + 2); // width + border + nibble + padding
+
+	if (bat.is_plugged)
+	{
+		tmp_off = (wd_width - ICO_CHG_H + 3 * 100 / m_CenterSizeFactors[m_CenterSizeIdx]) / 2;
+		graphics_draw_bitmap_in_rect(ctx, m_BmpUsb, GRect(bounds.size.w - ICO_CHG_W - 1, y_off + tmp_off, ICO_CHG_W, ICO_CHG_H));
+	}
 	else
 	{
 		// draw battery icon
-		x_off = bounds.size.w - 20 + 4;
-		graphics_draw_rect(ctx, GRect(x_off, y_off + 3, 12, 9)); // main icon
-		graphics_fill_rect(ctx, GRect(x_off + 12, y_off + 3 + 2, 2, 5), 0, GCornerNone); // battery "nibble"
-		graphics_fill_rect(ctx, GRect(x_off + 1, y_off + 4, 10 * bat.charge_percent / 100, 7), 0, GCornerNone);
+		graphics_draw_rect(ctx, GRect(x_off, y_off + 3, bat_ico_w + 2, bat_ico_h + 2)); // main icon
+		graphics_fill_rect(ctx, GRect(x_off + bat_ico_w + 2, y_off + 3 + 2, 2, bat_ico_h + 2 - 2 * 2), 0, GCornerNone); // battery "nibble"
+		graphics_fill_rect(ctx, GRect(x_off + 1, y_off + 3 + 1, bat_ico_w * bat.charge_percent / 100, bat_ico_h), 0, GCornerNone);
 	}
-	graphics_draw_text(ctx, ctmp, m_FontSysTiny, GRect(0, y_off + 1 - PAD_TINY_SYSFONT, bounds.size.w - 17, wd_width), GTextOverflowModeWordWrap, GTextAlignmentRight, NULL);
+	graphics_draw_text(ctx, ctmp, *m_CenterSizeLayerTinyFonts[m_CenterSizeIdx], GRect(0, y_off + 1 - m_CenterSizeLayerTinyFontPad[m_CenterSizeIdx], x_off - 1, wd_width), GTextOverflowModeWordWrap, GTextAlignmentRight, NULL);
 	
 	free(ctmp);
 }
@@ -262,9 +289,10 @@ void construct()
 		.unload = win_main_unload
 	});
 	
-	m_FontLCDTiny = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_LCD_11));
 	m_FontLCDHuge = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_LCD_36));
+	m_FontLCDHuge_SizeIdx1 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_LCD_48));
 	m_FontSysTiny = fonts_get_system_font(FONT_KEY_GOTHIC_14);
+	m_FontSysTiny_SizeIdx1 = fonts_get_system_font(FONT_KEY_GOTHIC_18);
 	
 	m_BmpWifi = gbitmap_create_with_resource(RESOURCE_ID_IMG_WIFI);
 	m_BmpNoWifi = gbitmap_create_with_resource(RESOURCE_ID_IMG_NOWIFI);
@@ -285,8 +313,8 @@ void destruct()
 	layer_destroy(m_CenterLayer);
 	window_destroy(m_MainWin);
 	// tidy fonts
-	fonts_unload_custom_font(m_FontLCDTiny);
 	fonts_unload_custom_font(m_FontLCDHuge);
+	fonts_unload_custom_font(m_FontLCDHuge_SizeIdx1);
 	
 	gbitmap_destroy(m_BmpWifi);
 	gbitmap_destroy(m_BmpNoWifi);
